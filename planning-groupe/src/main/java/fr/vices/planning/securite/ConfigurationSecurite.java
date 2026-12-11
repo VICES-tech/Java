@@ -11,6 +11,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -36,7 +37,7 @@ public class ConfigurationSecurite {
     }
 
     @Bean
-    SecurityFilterChain reglesDeSecurite(HttpSecurity http) throws Exception {
+    SecurityFilterChain reglesDeSecurite(HttpSecurity http, LimiteurTentatives limiteur) throws Exception {
         RequestMatcher api = PathPatternRequestMatcher.withDefaults().matcher("/api/**");
 
         http
@@ -52,11 +53,16 @@ public class ConfigurationSecurite {
                         .loginProcessingUrl("/api/connexion")
                         .usernameParameter("email")
                         .passwordParameter("motDePasse")
-                        .successHandler((requete, reponse, compte) ->
-                                reponse.setStatus(HttpServletResponse.SC_NO_CONTENT))
-                        .failureHandler((requete, reponse, erreur) ->
-                                repondre(reponse, HttpServletResponse.SC_UNAUTHORIZED,
-                                        "E-mail ou mot de passe incorrect")))
+                        .successHandler((requete, reponse, compte) -> {
+                            limiteur.succesConnexion(requete.getParameter("email"));
+                            reponse.setStatus(HttpServletResponse.SC_NO_CONTENT);
+                        })
+                        .failureHandler((requete, reponse, erreur) -> {
+                            limiteur.echecConnexion(requete.getRemoteAddr(), requete.getParameter("email"));
+                            repondre(reponse, HttpServletResponse.SC_UNAUTHORIZED, "E-mail ou mot de passe incorrect");
+                        }))
+                // trop de mots de passe faux : on bloque avant même de vérifier le mot de passe
+                .addFilterBefore(new FiltreLimiteConnexion(limiteur), UsernamePasswordAuthenticationFilter.class)
                 .logout(deconnexion -> deconnexion
                         .logoutUrl("/api/deconnexion")
                         .logoutSuccessHandler((requete, reponse, compte) ->
@@ -82,7 +88,7 @@ public class ConfigurationSecurite {
     }
 
     /** Écrit une petite réponse JSON {"message": "..."} comme le reste de l'API. */
-    private static void repondre(HttpServletResponse reponse, int statut, String message) throws IOException {
+    static void repondre(HttpServletResponse reponse, int statut, String message) throws IOException {
         reponse.setStatus(statut);
         reponse.setContentType(MediaType.APPLICATION_JSON_VALUE);
         reponse.setCharacterEncoding(StandardCharsets.UTF_8.name());

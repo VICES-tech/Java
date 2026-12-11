@@ -2,8 +2,10 @@ package fr.vices.planning.web;
 
 import fr.vices.planning.depot.MembreDepot;
 import fr.vices.planning.modele.Membre;
+import fr.vices.planning.securite.LimiteurTentatives;
 import fr.vices.planning.securite.MembreCourant;
 import fr.vices.planning.securite.ServiceComptes;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -11,6 +13,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -67,13 +70,16 @@ public class SessionControleur {
     private final MembreDepot membres;
     private final MembreCourant membreCourant;
     private final ServiceComptes comptes;
+    private final LimiteurTentatives limiteur;
     private final String codeInstallation;
 
     public SessionControleur(MembreDepot membres, MembreCourant membreCourant, ServiceComptes comptes,
+                             LimiteurTentatives limiteur,
                              @Value("${planit.code-installation:}") String codeInstallation) {
         this.membres = membres;
         this.membreCourant = membreCourant;
         this.comptes = comptes;
+        this.limiteur = limiteur;
         this.codeInstallation = codeInstallation.trim();
     }
 
@@ -93,7 +99,23 @@ public class SessionControleur {
      */
     @PostMapping("/api/inscription")
     @ResponseStatus(HttpStatus.CREATED)
-    public synchronized CompteVue inscrire(@Valid @RequestBody InscriptionRequete requete) {
+    public synchronized CompteVue inscrire(@Valid @RequestBody InscriptionRequete requete, HttpServletRequest http) {
+        String adresse = http.getRemoteAddr();
+        Duration attente = limiteur.attenteCode(adresse);
+        if (!attente.isZero()) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, LimiteurTentatives.message(attente));
+        }
+        try {
+            return creerCompte(requete);
+        } catch (ResponseStatusException refus) {
+            if (refus.getStatusCode() == HttpStatus.FORBIDDEN) {
+                limiteur.echecCode(adresse);   // code d'invitation ou d'installation faux
+            }
+            throw refus;
+        }
+    }
+
+    private CompteVue creerCompte(InscriptionRequete requete) {
         if (membres.existsByMotDePasseIsNotNull()) {
             if (requete.code() == null || requete.code().isBlank()) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,

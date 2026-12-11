@@ -10,6 +10,7 @@ import fr.vices.planning.depot.EvenementDepot;
 import fr.vices.planning.depot.InvitationDepot;
 import fr.vices.planning.depot.MembreDepot;
 import fr.vices.planning.depot.PieceJointeDepot;
+import fr.vices.planning.securite.LimiteurTentatives;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,8 +60,12 @@ abstract class TestAvecComptes {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private LimiteurTentatives limiteur;
+
     @BeforeEach
     void viderLaBase() {
+        limiteur.reinitialiser();
         jdbc.update("delete from spring_session");
         invitations.deleteAll();
         evenements.deleteAll();
