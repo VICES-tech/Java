@@ -42,10 +42,11 @@
         <div class="deux-colonnes">
             <aside class="liste-chants">
                 <div class="barre">
-                    <input id="recherche-chant" type="search" placeholder="Rechercher un chant…">
+                    <input id="recherche-chant" type="search" placeholder="Titre, JEM 245, ATG 12…">
                     <button id="nouveau-chant" class="principal">+ Chant</button>
                 </div>
                 <ul id="chants"></ul>
+                <button id="ouvrir-import" class="lien-discret" hidden>📥 Importer une liste de chants (recueil)</button>
             </aside>
 
             <article class="chant">
@@ -54,6 +55,8 @@
                     <input id="chant-artiste" placeholder="Artiste / auteur">
                     <input id="chant-tonalite" placeholder="Tonalité (ex. G, Am, Sol)" class="court">
                     <input id="chant-tempo" type="number" placeholder="Tempo (ex. 90, 120)" class="court">
+                    <input id="chant-recueil" placeholder="Recueil (ex. JEM, ATG)" class="court" maxlength="100">
+                    <input id="chant-numero" placeholder="N° dans le recueil" class="court" maxlength="20">
                 </div>
                 <textarea id="chant-contenu" spellcheck="false" placeholder="Colle ici les paroles et les accords.
 
@@ -101,6 +104,7 @@ ou entre crochets :
                     </div>
                     <p id="info-tonalite" class="info"></p>
                     <pre id="resultat"></pre>
+                    <div id="correspondances" hidden></div>
                     <div class="barre">
                         <button id="copier">Copier</button>
                         <button id="appliquer">Garder cette tonalité</button>
@@ -158,12 +162,38 @@ ou entre crochets :
         </fieldset>
         <fieldset>
             <legend>Programme (chants)</legend>
+            <input id="filtre-chants" type="search" placeholder="Chercher : titre, JEM 245…" class="filtre-chants">
             <div id="choix-chants" class="cases"></div>
         </fieldset>
         <p id="erreur-evenement" class="erreur"></p>
         <div class="barre">
             <button value="annuler" formnovalidate>Annuler</button>
             <button id="valider-evenement" value="valider" class="principal">Enregistrer</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- ======================= IMPORT D'UNE LISTE DE CHANTS ======================= -->
+<dialog id="dialogue-import">
+    <form id="form-import">
+        <h2>Importer une liste de chants</h2>
+        <p class="info">Une ligne par chant : <strong>recueil ; numéro ; titre ; tonalité</strong>.
+            La tonalité est facultative. Tu peux coller directement des colonnes copiées depuis Excel ou LibreOffice.
+            Les chants déjà présents sont sautés.</p>
+        <pre class="exemple-import">recueil;numéro;titre;tonalité
+JEM;245;Titre du chant;G
+ATG;12;Titre du cantique;Sol</pre>
+        <div class="barre">
+            <button type="button" id="telecharger-modele">Télécharger le modèle</button>
+            <label class="bouton-fichier-petit">Choisir un fichier…
+                <input id="fichier-import" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>
+            </label>
+        </div>
+        <textarea name="texte" rows="8" spellcheck="false" placeholder="Colle ta liste ici"></textarea>
+        <div id="bilan-import" class="bilan-import" hidden></div>
+        <div class="barre">
+            <button type="button" id="fermer-import">Fermer</button>
+            <button class="principal">Importer</button>
         </div>
     </form>
 </dialog>

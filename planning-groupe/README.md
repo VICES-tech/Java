@@ -14,14 +14,19 @@ chaque membre l'ouvre depuis **son téléphone ou son ordinateur**, dans le navi
 - **Planning partagé** : répétitions, concerts, réunions, avec une vue par semaine.
 - **Participation** : chaque membre clique sur « ✋ Je participe ».
 - **Programme** : on associe une liste de chants à chaque événement.
-- **Répertoire de chants** : paroles et accords, avec recherche.
+- **Répertoire de chants** : paroles et accords, recueil et numéro (ex. « JEM 245 », « ATG 12 »),
+  recherche par titre, recueil ou numéro, sans se soucier des accents.
+- **Import d'un recueil** : un administrateur colle d'un coup la liste d'un recueil
+  (recueil ; numéro ; titre ; tonalité), depuis un tableur ; les doublons sont sautés.
 - **Pièces jointes** : on joint à chaque chant n'importe quel fichier (enregistrement audio,
   vidéo, partition PDF, photo…), jusqu'à 500 Mo. Les sons et vidéos se lisent directement dans la page.
 - **Transposition** de n'importe quel chant :
   - monter ou descendre par demi-ton, ou choisir directement la tonalité d'arrivée ;
   - accords **au-dessus des paroles** (l'alignement est conservé) ou **entre crochets** `[Am]comme ça` ;
   - notation **anglaise** (C, D, E…) et **française** (Do, Ré, Mi…) ;
-  - dièses ou bémols choisis automatiquement selon la tonalité (ou forcés).
+  - dièses ou bémols choisis automatiquement selon la tonalité (ou forcés) ;
+  - **table de correspondance des accords** (« dans le recueil G → à jouer A ») : utile pour jouer
+    avec un recueil papier quand seule la tonalité du chant est connue.
 
 ## 🛠️ Technologies
 
@@ -133,6 +138,7 @@ deploiement/                         mise en ligne : compose.yaml, Caddyfile, sa
 | PUT / DELETE | `/api/evenements/{id}` | modifier / supprimer |
 | POST / DELETE | `/api/evenements/{id}/participation` | s'inscrire / se désinscrire (le membre connecté) |
 | GET / POST | `/api/chants` | lister / ajouter un chant |
+| POST | `/api/chants/import` | importer une liste de chants (administrateur) |
 | PUT / DELETE | `/api/chants/{id}` | modifier / supprimer |
 | GET / POST | `/api/chants/{id}/pieces-jointes` | lister / joindre un fichier (champ `fichier`) |
 | GET / DELETE | `/api/pieces-jointes/{id}` | lire ou télécharger / supprimer un fichier |

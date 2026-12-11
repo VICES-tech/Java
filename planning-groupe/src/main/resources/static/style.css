@@ -363,3 +363,64 @@ dialog form label { margin-bottom: 0; }
 }
 .installer h3 { margin: 0 0 4px; }
 .installer .info { margin: 0 0 8px; }
+
+/* ---------- Table de correspondance des accords ---------- */
+.correspondances {
+    width: 100%;
+    max-width: 420px;
+    margin: 8px 0;
+    border-collapse: collapse;
+    font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+}
+.correspondances th {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--doux);
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--bord);
+}
+.correspondances td { padding: 6px 8px; border-bottom: 1px solid var(--bord); }
+.correspondances td + td { font-weight: 700; color: var(--accent); }
+.correspondances td:first-child::after { content: "  →"; color: var(--doux); font-weight: 400; }
+
+/* ---------- Recueils ---------- */
+.reference {
+    font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+    font-size: .85em;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+}
+.filtre-chants { width: 100%; margin-bottom: 8px; }
+#choix-chants { max-height: 260px; overflow-y: auto; }
+
+/* ---------- Import d'une liste de chants ---------- */
+.lien-discret {
+    margin-top: 8px;
+    width: 100%;
+    background: none;
+    border-style: dashed;
+    color: var(--accent);
+}
+#form-import { display: flex; flex-direction: column; gap: 10px; }
+#form-import textarea { width: 100%; font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: .85rem; }
+.exemple-import {
+    margin: 0;
+    padding: 8px 10px;
+    background: var(--fond);
+    border-radius: var(--rayon);
+    font-size: .8rem;
+    overflow-x: auto;
+}
+.bouton-fichier-petit {
+    padding: 8px 12px;
+    border: 1px solid var(--bord);
+    border-radius: var(--rayon);
+    background: var(--carte);
+    cursor: pointer;
+}
+.bilan-import { max-height: 220px; overflow-y: auto; font-size: .9rem; }
+.bilan-import ul { margin: 4px 0; padding-left: 18px; }
+.bilan-import small { color: var(--doux); overflow-wrap: anywhere; }

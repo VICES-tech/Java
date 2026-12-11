@@ -87,7 +87,18 @@ class ApiTest extends TestAvecComptes {
                         .content("{\"texte\":\"G D Em C\",\"tonaliteCible\":\"A\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.texte").value("A E F#m D"))
-                .andExpect(jsonPath("$.demiTons").value(2));
+                .andExpect(jsonPath("$.demiTons").value(2))
+                .andExpect(jsonPath("$.correspondances[0].original").value("G"))
+                .andExpect(jsonPath("$.correspondances[0].transpose").value("A"))
+                .andExpect(jsonPath("$.correspondances.length()").value(8));
+
+        // un chant de recueil dont on ne connaît que la tonalité
+        mvc.perform(en(alice, post("/api/transposition")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"texte\":\"\",\"tonaliteSource\":\"Ré\",\"demiTons\":-2}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tonaliteCible").value("Do"))
+                .andExpect(jsonPath("$.correspondances[3].original").value("Sol"))
+                .andExpect(jsonPath("$.correspondances[3].transpose").value("Fa"));
     }
 
     @Test
@@ -149,5 +160,20 @@ class ApiTest extends TestAvecComptes {
         mvc.perform(en(alice, put("/api/chants/" + chant)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"titre\":\"Oh Happy Day\"}"))
                 .andExpect(jsonPath("$.tempo").doesNotExist());
+    }
+
+    @Test
+    void recueilEtNumeroDesChants() throws Exception {
+        long chant = creer(alice, "/api/chants",
+                "{\"titre\":\"Je louerai l'Éternel\",\"tonalite\":\"D\",\"recueil\":\" JEM \",\"numero\":\" 245 \"}");
+        mvc.perform(en(alice, get("/api/chants/" + chant)))
+                .andExpect(jsonPath("$.recueil").value("JEM"))
+                .andExpect(jsonPath("$.numero").value("245"));
+
+        // une case vidée efface la valeur
+        mvc.perform(en(alice, put("/api/chants/" + chant)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"titre\":\"Je louerai l'Éternel\",\"recueil\":\"\",\"numero\":\"  \"}"))
+                .andExpect(jsonPath("$.recueil").doesNotExist())
+                .andExpect(jsonPath("$.numero").doesNotExist());
     }
 }

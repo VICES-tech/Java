@@ -1,6 +1,7 @@
 package fr.vices.planning.musique;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -32,8 +33,33 @@ public final class Transposeur {
     }
 
     /** Résultat d'une transposition. */
-    public record Resultat(String texte, int demiTons, String tonaliteSource, String tonaliteCible) {
+    /**
+     * Résultat d'une transposition.
+     *
+     * @param correspondances les accords principaux de la tonalité d'origine et ceux à jouer
+     *                        à leur place ; vide si la tonalité d'origine est inconnue
+     */
+    public record Resultat(String texte, int demiTons, String tonaliteSource, String tonaliteCible,
+                           List<Correspondance> correspondances) {
     }
+
+    /** Un accord tel qu'il est écrit dans le recueil, et l'accord à jouer à sa place. */
+    public record Correspondance(String original, String transpose) {
+    }
+
+    /** Un degré de la gamme : à combien de demi-tons de la tonique, et le type d'accord. */
+    private record Degre(int demiTons, String suffixe) {
+    }
+
+    /** Accords principaux d'une tonalité majeure : I, ii, iii, IV, V, V7, vi, vii°. */
+    private static final List<Degre> DEGRES_MAJEUR = List.of(
+            new Degre(0, ""), new Degre(2, "m"), new Degre(4, "m"), new Degre(5, ""),
+            new Degre(7, ""), new Degre(7, "7"), new Degre(9, "m"), new Degre(11, "dim"));
+
+    /** Accords principaux d'une tonalité mineure : i, ii°, III, iv, v, V7, VI, VII. */
+    private static final List<Degre> DEGRES_MINEUR = List.of(
+            new Degre(0, "m"), new Degre(2, "dim"), new Degre(3, ""), new Degre(5, "m"),
+            new Degre(7, "m"), new Degre(7, "7"), new Degre(8, ""), new Degre(10, ""));
 
     private static final String[] ANGLO_DIESES = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
     private static final String[] ANGLO_BEMOLS = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
@@ -173,6 +199,11 @@ public final class Transposeur {
         return Optional.empty();
     }
 
+    /** Vrai si le texte est une tonalité reconnue, ex. « G », « Am », « Sol », « Mib m », « F# mineur ». */
+    public static boolean estTonalite(String texte) {
+        return texte != null && TONALITE.matcher(texte.trim()).matches();
+    }
+
     /** Nombre de demi-tons pour aller d'une tonalité à une autre, entre -5 et +6. */
     public static int ecart(String tonaliteSource, String tonaliteCible) {
         int ecart = modulo12(indexTonalite(tonaliteCible) - indexTonalite(tonaliteSource));
@@ -207,9 +238,10 @@ public final class Transposeur {
             bemols = notation == Notation.BEMOLS;
         }
         if (notation == Notation.AUTO && modulo12(demiTons) == 0) {
-            return new Resultat(texte, 0, source, source);
+            return new Resultat(texte, 0, source, source, correspondances(source, 0, bemols));
         }
-        return new Resultat(transposerTexte(texte, demiTons, bemols), demiTons, source, cible);
+        return new Resultat(transposerTexte(texte, demiTons, bemols), demiTons, source, cible,
+                correspondances(source, demiTons, bemols));
     }
 
     /**
@@ -225,7 +257,37 @@ public final class Transposeur {
         int demiTons = ecart(source, tonaliteCible);
         boolean bemols = choisirBemols(notation, indexNote(cible.group(1)),
                 estMineur(cible.group(2)), cible.group(1));
-        return new Resultat(transposerTexte(texte, demiTons, bemols), demiTons, source, tonaliteCible.trim());
+        return new Resultat(transposerTexte(texte, demiTons, bemols), demiTons, source, tonaliteCible.trim(),
+                correspondances(source, demiTons, bemols));
+    }
+
+    /**
+     * Les accords principaux d'une tonalité, écrits comme dans un recueil dans cette tonalité.
+     * Exemple : « G » donne G, Am, Bm, C, D, D7, Em, F#dim.
+     */
+    public static List<String> accordsDeLaTonalite(String tonalite) {
+        Matcher m = parserTonalite(tonalite);
+        String tonique = m.group(1);
+        boolean mineur = estMineur(m.group(2));
+        int index = indexNote(tonique);
+        boolean bemols = choisirBemols(Notation.AUTO, index, mineur, tonique);
+        boolean latin = estLatin(tonique);
+        return (mineur ? DEGRES_MINEUR : DEGRES_MAJEUR).stream()
+                .map(degre -> nomNote(index + degre.demiTons(), latin, bemols) + degre.suffixe())
+                .toList();
+    }
+
+    /**
+     * Table de correspondance : chaque accord principal de la tonalité d'origine,
+     * et l'accord à jouer à sa place. Utile quand on joue avec un recueil papier.
+     */
+    static List<Correspondance> correspondances(String tonaliteSource, int demiTons, boolean bemols) {
+        if (tonaliteSource == null) {
+            return List.of();
+        }
+        return accordsDeLaTonalite(tonaliteSource).stream()
+                .map(accord -> new Correspondance(accord, transposerAccord(accord, demiTons, bemols)))
+                .toList();
     }
 
     /** Transpose ligne par ligne, sans toucher aux paroles. */

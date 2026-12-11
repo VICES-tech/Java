@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import fr.vices.planning.musique.Transposeur.Notation;
 import fr.vices.planning.musique.Transposeur.Resultat;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class TransposeurTest {
@@ -129,5 +130,43 @@ class TransposeurTest {
     void neTouchePasAuxParoles() {
         String paroles = "Do you remember\nLa la la";
         assertEquals(paroles, Transposeur.transposer(paroles, 3, Notation.AUTO, "C").texte());
+    }
+
+    @Test
+    void accordsPrincipauxDUneTonalite() {
+        assertEquals(List.of("G", "Am", "Bm", "C", "D", "D7", "Em", "F#dim"),
+                Transposeur.accordsDeLaTonalite("G"));
+        assertEquals(List.of("F", "Gm", "Am", "Bb", "C", "C7", "Dm", "Edim"),
+                Transposeur.accordsDeLaTonalite("F"));
+        assertEquals(List.of("Am", "Bdim", "C", "Dm", "Em", "E7", "F", "G"),
+                Transposeur.accordsDeLaTonalite("Am"));
+        assertEquals(List.of("Sol", "Lam", "Sim", "Do", "Ré", "Ré7", "Mim", "Fa#dim"),
+                Transposeur.accordsDeLaTonalite("Sol"));
+        // une tonalité écrite avec un bémol garde ses bémols
+        assertEquals(List.of("Eb", "Fm", "Gm", "Ab", "Bb", "Bb7", "Cm", "Ddim"),
+                Transposeur.accordsDeLaTonalite("Eb"));
+    }
+
+    @Test
+    void tableDeCorrespondanceSansGrilleDAccords() {
+        // un chant du recueil dont on ne connaît que la tonalité : G, à jouer en A
+        Resultat r = Transposeur.transposer("", 2, Notation.AUTO, "G");
+        assertEquals("A", r.tonaliteCible());
+        assertEquals(List.of("G → A", "Am → Bm", "Bm → C#m", "C → D", "D → E", "D7 → E7",
+                        "Em → F#m", "F#dim → G#dim"),
+                r.correspondances().stream().map(c -> c.original() + " → " + c.transpose()).toList());
+    }
+
+    @Test
+    void tableDeCorrespondanceVersUneTonaliteABemols() {
+        Resultat r = Transposeur.transposerVers("", "Ré", "Mib", Notation.AUTO);
+        assertEquals(List.of("Ré → Mib", "Mim → Fam", "Fa#m → Solm", "Sol → Lab", "La → Sib",
+                        "La7 → Sib7", "Sim → Dom", "Do#dim → Rédim"),
+                r.correspondances().stream().map(c -> c.original() + " → " + c.transpose()).toList());
+    }
+
+    @Test
+    void pasDeTableSansTonalite() {
+        assertTrue(Transposeur.transposer("Pas d'accords", 2, Notation.AUTO, null).correspondances().isEmpty());
     }
 }

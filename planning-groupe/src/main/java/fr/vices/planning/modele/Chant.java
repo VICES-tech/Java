@@ -27,6 +27,14 @@ public class Chant {
     /** Tempo en battements par minute (BPM). Vide si on ne le connaît pas. */
     private Integer tempo;
 
+    /** Recueil d'où vient le chant, ex. « JEM » (J'aime l'Éternel) ou « ATG » (À toi la gloire). */
+    @Column(length = 100)
+    private String recueil;
+
+    /** Numéro du chant dans son recueil, ex. « 245 » ou « 12b ». */
+    @Column(length = 20)
+    private String numero;
+
     /** Paroles avec accords (lignes d'accords ou format [Am]ChordPro). */
     @Column(length = 50_000)
     private String contenu;
@@ -75,6 +83,22 @@ public class Chant {
 
     public void setTempo(Integer tempo) {
         this.tempo = tempo;
+    }
+
+    public String getRecueil() {
+        return recueil;
+    }
+
+    public void setRecueil(String recueil) {
+        this.recueil = recueil;
+    }
+
+    public String getNumero() {
+        return numero;
+    }
+
+    public void setNumero(String numero) {
+        this.numero = numero;
     }
 
     public String getContenu() {

@@ -455,7 +455,7 @@ function carteEvenement(ev, moi) {
         .map((p) => `<span class="pastille" style="--c:${p.couleur || "var(--accent)"}">${echapper(p.nom)}</span>`)
         .join("");
     const programme = ev.chants.length === 0 ? "" : `<ol class="programme">${ev.chants
-        .map((c) => `<li><a data-ouvrir-chant="${c.id}">${echapper(c.titre)}</a>${c.tonalite ? ` (${echapper(c.tonalite)})` : ""}</li>`)
+        .map((c) => `<li>${reference(c) ? `<span class="reference">${echapper(reference(c))}</span> ` : ""}<a data-ouvrir-chant="${c.id}">${echapper(c.titre)}</a>${c.tonalite ? ` (${echapper(c.tonalite)})` : ""}</li>`)
         .join("")}</ol>`;
 
     return `<div class="evenement ${ev.type}">
@@ -521,10 +521,11 @@ function ouvrirDialogue(ev) {
         ? `<span class="vide">Ajoute d'abord des membres dans l'onglet Membres.</span>`
         : etat.membres.map((m) => `<label><input type="checkbox" name="participant" value="${m.id}"
             ${participants.has(m.id) ? "checked" : ""}> ${echapper(m.nom)}</label>`).join("");
+    $("#filtre-chants").value = "";
     $("#choix-chants").innerHTML = etat.chants.length === 0
         ? `<span class="vide">Aucun chant dans le répertoire.</span>`
-        : etat.chants.map((c) => `<label><input type="checkbox" name="chant" value="${c.id}"
-            ${chants.has(c.id) ? "checked" : ""}> ${echapper(c.titre)}</label>`).join("");
+        : etat.chants.map((c) => `<label data-chant="${c.id}"><input type="checkbox" name="chant" value="${c.id}"
+            ${chants.has(c.id) ? "checked" : ""}> ${reference(c) ? `${echapper(reference(c))} · ` : ""}${echapper(c.titre)}</label>`).join("");
 
     if (ev) {
         const debut = new Date(ev.debut);
@@ -543,6 +544,15 @@ function ouvrirDialogue(ev) {
     }
     $("#dialogue-evenement").showModal();
 }
+
+// Dans le programme d'un événement : on cherche parmi les chants ; ceux déjà cochés restent visibles.
+$("#filtre-chants").addEventListener("input", () => {
+    const recherche = $("#filtre-chants").value;
+    document.querySelectorAll("#choix-chants label[data-chant]").forEach((label) => {
+        const chant = etat.chants.find((c) => c.id === Number(label.dataset.chant));
+        label.hidden = !label.querySelector("input").checked && !chantCorrespond(chant, recherche);
+    });
+});
 
 $("#form-evenement").addEventListener("submit", async (e) => {
     if (e.submitter?.value !== "valider") return;   // « Annuler » ferme simplement
@@ -586,17 +596,96 @@ $("#form-evenement").addEventListener("submit", async (e) => {
 
 async function chargerChants() {
     etat.chants = await api("GET", "/api/chants");
+    $("#ouvrir-import").hidden = !etat.moi?.admin;
     afficherListeChants();
 }
 
+// ---------------------------------------------------------------------
+// Import d'une liste de chants (administrateurs)
+// ---------------------------------------------------------------------
+
+$("#ouvrir-import").addEventListener("click", () => {
+    $("#form-import").reset();
+    $("#bilan-import").hidden = true;
+    $("#dialogue-import").showModal();
+});
+$("#fermer-import").addEventListener("click", () => $("#dialogue-import").close());
+
+$("#telecharger-modele").addEventListener("click", () => {
+    // le caractère \uFEFF au début permet à Excel d'afficher correctement les accents
+    const modele = "\uFEFFrecueil;numéro;titre;tonalité\n"
+        + "# Une ligne par chant. Les lignes qui commencent par # sont ignorées.\n"
+        + "# Exemple : JEM;245;Titre du chant;G\n";
+    const lien = document.createElement("a");
+    lien.href = URL.createObjectURL(new Blob([modele], { type: "text/csv;charset=utf-8" }));
+    lien.download = "modele-chants-planit.csv";
+    lien.click();
+    URL.revokeObjectURL(lien.href);
+});
+
+$("#fichier-import").addEventListener("change", async (e) => {
+    const fichier = e.target.files[0];
+    if (fichier) $("#form-import").elements.texte.value = await fichier.text();
+    e.target.value = "";
+});
+
+$("#form-import").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const texte = e.target.elements.texte.value;
+    if (!texte.trim()) {
+        toast("Colle d'abord une liste de chants");
+        return;
+    }
+    const bilan = $("#bilan-import");
+    try {
+        const r = await api("POST", "/api/chants/import", { texte });
+        const lignes = r.ignorees.slice(0, 50).map((l) =>
+            `<li>Ligne ${l.numeroLigne} : ${echapper(l.raison)}<br><small>${echapper(l.texte)}</small></li>`).join("");
+        bilan.innerHTML = `<p><strong>${r.crees} chant${r.crees > 1 ? "s" : ""} ajouté${r.crees > 1 ? "s" : ""}.</strong>
+            ${r.ignorees.length ? `${r.ignorees.length} ligne${r.ignorees.length > 1 ? "s" : ""} ignorée${r.ignorees.length > 1 ? "s" : ""} :` : ""}</p>
+            ${lignes ? `<ul>${lignes}</ul>` : ""}
+            ${r.ignorees.length > 50 ? `<p class="info">… et ${r.ignorees.length - 50} autres.</p>` : ""}`;
+        bilan.hidden = false;
+        await chargerChants();
+    } catch (err) {
+        bilan.innerHTML = `<p class="erreur">${echapper(err.message)}</p>`;
+        bilan.hidden = false;
+    }
+});
+
+/** « JEM 245 » : le recueil et le numéro d'un chant, ou rien. */
+function reference(chant) {
+    return [chant.recueil, chant.numero].filter(Boolean).join(" ");
+}
+
+/** Texte en minuscules et sans accents, pour chercher « eternel » et trouver « Éternel ». */
+function sansAccents(texte) {
+    return (texte || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+/**
+ * Vrai si le chant correspond à la recherche : chaque mot tapé doit se retrouver
+ * dans le titre, l'artiste ou le recueil. Un nombre (« 245 ») doit être le numéro exact
+ * du chant, ou un mot du titre (« Psaume 23 »).
+ */
+function chantCorrespond(chant, recherche) {
+    const mots = sansAccents(recherche).split(/\s+/).filter(Boolean);
+    const texte = sansAccents(`${chant.titre} ${chant.artiste || ""} ${chant.recueil || ""}`);
+    const motsDuTexte = texte.split(/[^a-z0-9]+/);
+    const numero = sansAccents(chant.numero);
+    return mots.every((mot) => /^\d+[a-z]?$/.test(mot)
+        ? mot === numero || motsDuTexte.includes(mot)
+        : texte.includes(mot));
+}
+
 function afficherListeChants() {
-    const filtre = $("#recherche-chant").value.trim().toLowerCase();
-    const chants = etat.chants.filter((c) =>
-        `${c.titre} ${c.artiste || ""}`.toLowerCase().includes(filtre));
+    const recherche = $("#recherche-chant").value;
+    const chants = etat.chants.filter((c) => chantCorrespond(c, recherche));
     $("#chants").innerHTML = chants.length === 0
         ? `<p class="vide">Aucun chant.</p>`
         : chants.map((c) => `<li data-id="${c.id}" class="${etat.chantCourant?.id === c.id ? "actif" : ""}">
-            ${echapper(c.titre)}<small>${[c.artiste, c.tonalite, c.tempo ? `${c.tempo} BPM` : ""]
+            ${reference(c) ? `<span class="reference">${echapper(reference(c))}</span> ` : ""}${echapper(c.titre)}
+            <small>${[c.artiste, c.tonalite, c.tempo ? `${c.tempo} BPM` : ""]
                 .filter(Boolean).map(echapper).join(" · ")}</small>
         </li>`).join("");
 }
@@ -615,6 +704,8 @@ function ouvrirChant(id, focus = false) {
     $("#chant-artiste").value = chant?.artiste || "";
     $("#chant-tonalite").value = chant?.tonalite || "";
     $("#chant-tempo").value = chant?.tempo || "";
+    $("#chant-recueil").value = chant?.recueil || "";
+    $("#chant-numero").value = chant?.numero || "";
     $("#chant-contenu").value = chant?.contenu || "";
     autoriserModificationChant(!chant || etat.moi.admin, Boolean(chant) && etat.moi.admin);
     etat.decalage = 0;
@@ -630,7 +721,8 @@ function ouvrirChant(id, focus = false) {
  * ou ne se supprime que par un administrateur.
  */
 function autoriserModificationChant(modifiable, supprimable) {
-    for (const champ of ["#chant-titre", "#chant-artiste", "#chant-tonalite", "#chant-tempo", "#chant-contenu"]) {
+    for (const champ of ["#chant-titre", "#chant-artiste", "#chant-tonalite", "#chant-tempo",
+        "#chant-recueil", "#chant-numero", "#chant-contenu"]) {
         $(champ).readOnly = !modifiable;
     }
     $("#enregistrer-chant").hidden = !modifiable;
@@ -647,6 +739,8 @@ async function enregistrerChant() {
         artiste: $("#chant-artiste").value,
         tonalite: $("#chant-tonalite").value,
         tempo: Number($("#chant-tempo").value) || null,   // case vide = pas de tempo
+        recueil: $("#chant-recueil").value,
+        numero: $("#chant-numero").value,
         contenu: $("#chant-contenu").value,
     };
     if (!corps.titre.trim()) {
@@ -796,18 +890,54 @@ async function transposer() {
         etat.dernierResultat = r;
         etat.decalage = r.demiTons;
         $("#decalage").textContent = r.demiTons > 0 ? `+${r.demiTons}` : String(r.demiTons);
+        const sansGrille = !texte.trim();
         $("#resultat").textContent = r.texte;
-        $("#info-tonalite").textContent = r.tonaliteSource
-            ? `Tonalité : ${r.tonaliteSource} → ${r.tonaliteCible ?? "?"}`
-            : texte.trim() ? "Aucun accord reconnu." : "";
+        $("#resultat").hidden = sansGrille;
+        // sans grille, « Garder cette tonalité » effacerait la tonalité du recueil : on ne le propose pas
+        $("#appliquer").hidden = $("#enregistrer-chant").hidden || sansGrille;
+        afficherCorrespondances(r);
+        if (!r.tonaliteSource) {
+            $("#info-tonalite").textContent = sansGrille
+                ? "Indique la tonalité du chant pour pouvoir le transposer."
+                : "Aucun accord reconnu.";
+        } else if (sansGrille && r.demiTons !== 0) {
+            $("#info-tonalite").textContent = `Tonalité : ${r.tonaliteSource} → ${r.tonaliteCible ?? "?"}. `
+                + "Pas de grille d'accords enregistrée : joue avec ton recueil en remplaçant chaque accord par celui de droite.";
+        } else {
+            $("#info-tonalite").textContent = `Tonalité : ${r.tonaliteSource} → ${r.tonaliteCible ?? "?"}`;
+        }
     } catch (err) {
         $("#info-tonalite").textContent = err.message;
     }
 }
 
+/** Tableau « dans le recueil → à jouer » : les accords principaux de la tonalité et leur transposition. */
+function afficherCorrespondances(r) {
+    const zone = $("#correspondances");
+    if (!r.correspondances?.length || r.demiTons === 0) {
+        zone.hidden = true;
+        zone.innerHTML = "";
+        return;
+    }
+    zone.innerHTML = `<table class="correspondances">
+        <thead><tr><th>Dans le recueil (${echapper(r.tonaliteSource)})</th><th>À jouer (${echapper(r.tonaliteCible ?? "?")})</th></tr></thead>
+        <tbody>${r.correspondances.map((c) =>
+            `<tr><td>${echapper(c.original)}</td><td>${echapper(c.transpose)}</td></tr>`).join("")}</tbody>
+    </table>`;
+    zone.hidden = false;
+}
+
+/** Ce que « Copier » met dans le presse-papiers : la grille transposée, ou la table d'accords. */
+function texteACopier() {
+    const r = etat.dernierResultat;
+    if ($("#chant-contenu").value.trim() || !r?.correspondances?.length) return $("#resultat").textContent;
+    return `${r.tonaliteSource} → ${r.tonaliteCible}\n`
+        + r.correspondances.map((c) => `${c.original} → ${c.transpose}`).join("\n");
+}
+
 $("#copier").addEventListener("click", async () => {
     try {
-        await navigator.clipboard.writeText($("#resultat").textContent);
+        await navigator.clipboard.writeText(texteACopier());
         toast("Copié !");
     } catch {
         toast("Copie impossible sur ce navigateur");
