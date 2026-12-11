@@ -293,6 +293,7 @@ async function chargerSession() {
 }
 
 function ouvrirCompte() {
+    majInstallation();
     const champs = $("#form-profil").elements;
     champs.nom.value = etat.moi.nom;
     champs.role.value = etat.moi.role || "";
@@ -304,6 +305,43 @@ function ouvrirCompte() {
 }
 
 $("#mon-compte").addEventListener("click", ouvrirCompte);
+
+// ---------------------------------------------------------------------
+// Installer PlanIt sur l'écran d'accueil
+// ---------------------------------------------------------------------
+
+let invitationInstallation = null;   // proposée par Chrome/Android quand l'app est installable
+
+window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();   // on garde l'invitation pour le bouton « Installer » de « Mon compte »
+    invitationInstallation = e;
+    majInstallation();
+});
+window.addEventListener("appinstalled", () => {
+    invitationInstallation = null;
+    majInstallation();
+});
+
+function majInstallation() {
+    const dejaInstallee = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    $("#installer").hidden = dejaInstallee;
+    if (dejaInstallee) return;
+    const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    $("#installer-bouton").hidden = !invitationInstallation;
+    $("#installer-texte").textContent = invitationInstallation
+        ? "Ajoute PlanIt à ton écran d'accueil pour l'ouvrir comme une application."
+        : iphone
+            ? "Dans Safari, touche le bouton Partager (le carré avec une flèche), puis « Sur l'écran d'accueil »."
+            : "Dans le menu de ton navigateur (⋮), choisis « Installer l'application » ou « Ajouter à l'écran d'accueil ».";
+}
+
+$("#installer-bouton").addEventListener("click", async () => {
+    if (!invitationInstallation) return;
+    invitationInstallation.prompt();
+    await invitationInstallation.userChoice;
+    invitationInstallation = null;
+    majInstallation();
+});
 $("#fermer-compte").addEventListener("click", () => $("#dialogue-compte").close());
 
 $("#form-profil").addEventListener("submit", async (e) => {
@@ -811,3 +849,8 @@ setInterval(() => {
 }, 30_000);
 
 demarrer();
+
+// Service worker : affiche une page « Pas de connexion » quand le réseau manque.
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => { /* pas grave : l'app marche sans */ });
+}

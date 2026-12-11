@@ -353,3 +353,13 @@ dialog form label { margin-bottom: 0; }
 #invitations .actions { display: flex; gap: 6px; }
 #invitations .actions button { padding: 6px 10px; font-size: .9rem; }
 .code-court { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-weight: 600; }
+
+/* ---------- Installation sur l'écran d'accueil ---------- */
+.installer {
+    margin: 4px 0 14px;
+    padding: 12px;
+    background: var(--fond);
+    border-radius: var(--rayon);
+}
+.installer h3 { margin: 0 0 4px; }
+.installer .info { margin: 0 0 8px; }

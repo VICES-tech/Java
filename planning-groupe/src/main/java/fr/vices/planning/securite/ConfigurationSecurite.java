@@ -45,6 +45,8 @@ public class ConfigurationSecurite {
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                         // la page de connexion et ce dont elle a besoin
                         .requestMatchers("/connexion.html", "/connexion.js", "/style.css", "/favicon.ico").permitAll()
+                        // l'installation sur l'écran d'accueil : le téléphone les télécharge sans cookie
+                        .requestMatchers("/manifest.webmanifest", "/sw.js", "/hors-ligne.html", "/icones/**").permitAll()
                         .requestMatchers("/api/session", "/api/inscription").permitAll()
                         // tout le reste demande d'être connecté
                         .anyRequest().authenticated())

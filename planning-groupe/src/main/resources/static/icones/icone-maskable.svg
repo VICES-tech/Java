@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Version « maskable » : fond plein, dessin réduit pour rester dans la zone visible
+       quel que soit le masque appliqué par Android (cercle, goutte, carré arrondi…) -->
+  <rect width="512" height="512" fill="#4f46e5"/>
+  <g transform="translate(256 256) scale(0.72) translate(-256 -256)">
+    <rect x="104" y="128" width="304" height="272" rx="40" fill="#ffffff"/>
+    <path d="M104 168a40 40 0 0 1 40-40h224a40 40 0 0 1 40 40v40H104z" fill="#c7d2fe"/>
+    <rect x="168" y="96" width="28" height="72" rx="14" fill="#1e1b4b"/>
+    <rect x="316" y="96" width="28" height="72" rx="14" fill="#1e1b4b"/>
+    <g fill="#4f46e5">
+      <ellipse cx="232" cy="336" rx="40" ry="32" transform="rotate(-20 232 336)"/>
+      <rect x="258" y="228" width="16" height="112" rx="6"/>
+      <path d="M266 228c30 10 60 22 62 58-14-20-36-26-62-30z"/>
+    </g>
+  </g>
+</svg>

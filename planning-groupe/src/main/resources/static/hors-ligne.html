@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#4f46e5">
+    <title>PlanIt — Pas de connexion</title>
+    <!-- Page affichée quand le téléphone n'a plus de réseau : elle ne dépend d'aucun autre fichier. -->
+    <style>
+        :root { --fond: #f5f6fa; --carte: #fff; --texte: #1f2330; --doux: #6b7080; --bord: #dfe2ea; --accent: #4f46e5; }
+        @media (prefers-color-scheme: dark) {
+            :root { --fond: #14161c; --carte: #1e2129; --texte: #e8eaf0; --doux: #9aa0b0; --bord: #323642; --accent: #818cf8; }
+        }
+        body {
+            margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+            box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--fond); color: var(--texte);
+        }
+        main {
+            width: min(400px, 100%); padding: 24px; text-align: center;
+            background: var(--carte); border: 1px solid var(--bord); border-radius: 10px;
+        }
+        h1 { margin: 12px 0 8px; font-size: 1.5rem; }
+        p { color: var(--doux); margin: 0 0 16px; }
+        button {
+            font: inherit; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--accent);
+            background: var(--accent); color: #fff; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="72" height="72" aria-hidden="true"> <rect width="512" height="512" rx="112" fill="#4f46e5"/> <rect x="104" y="128" width="304" height="272" rx="40" fill="#ffffff"/> <path d="M104 168a40 40 0 0 1 40-40h224a40 40 0 0 1 40 40v40H104z" fill="#c7d2fe"/> <rect x="168" y="96" width="28" height="72" rx="14" fill="#1e1b4b"/> <rect x="316" y="96" width="28" height="72" rx="14" fill="#1e1b4b"/> <g fill="#4f46e5"> <ellipse cx="232" cy="336" rx="40" ry="32" transform="rotate(-20 232 336)"/> <rect x="258" y="228" width="16" height="112" rx="6"/> <path d="M266 228c30 10 60 22 62 58-14-20-36-26-62-30z"/> </g> </svg> 
+    <h1>Pas de connexion</h1>
+    <p>PlanIt a besoin d'Internet pour afficher le planning à jour. Vérifie ton réseau, puis réessaie.</p>
+    <button onclick="location.reload()">Réessayer</button>
+</main>
+</body>
+</html>

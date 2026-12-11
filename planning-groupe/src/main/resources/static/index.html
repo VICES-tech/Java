@@ -4,6 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#4f46e5">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icones/icone.svg" type="image/svg+xml">
+    <link rel="icon" href="/icones/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="PlanIt">
     <title>PlanIt</title>
     <link rel="stylesheet" href="style.css">
 </head>
@@ -183,6 +188,11 @@ ou entre crochets :
         </label>
         <button>Changer le mot de passe</button>
     </form>
+    <div id="installer" class="installer" hidden>
+        <h3>📲 Installer PlanIt sur ton téléphone</h3>
+        <p id="installer-texte" class="info"></p>
+        <button id="installer-bouton" class="principal" hidden>Installer</button>
+    </div>
     <p id="erreur-compte" class="erreur" role="alert"></p>
     <div class="barre">
         <button id="deconnexion">Se déconnecter</button>

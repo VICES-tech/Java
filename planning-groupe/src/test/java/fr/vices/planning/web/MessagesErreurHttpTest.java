@@ -79,4 +79,21 @@ class MessagesErreurHttpTest extends TestAvecComptes {
         assertThat(introuvable.statusCode()).isEqualTo(404);
         assertThat(lecteurJson.readTree(introuvable.body()).get("message").asString()).isEqualTo("Chant introuvable");
     }
+
+    @Test
+    void lesFichiersDInstallationSontAccessiblesSansConnexion() throws Exception {
+        HttpResponse<String> manifeste = lire("/manifest.webmanifest");
+        assertThat(manifeste.statusCode()).isEqualTo(200);
+        assertThat(manifeste.headers().firstValue("Content-Type")).hasValueSatisfying(
+                type -> assertThat(type).startsWith("application/manifest+json"));
+        assertThat(lecteurJson.readTree(manifeste.body()).get("name").asString()).isEqualTo("PlanIt");
+
+        for (String fichier : new String[] {"/sw.js", "/hors-ligne.html", "/icones/icone-192.png",
+                "/icones/icone-512.png", "/icones/icone-maskable-512.png", "/icones/apple-touch-icon.png"}) {
+            assertThat(lire(fichier).statusCode()).as(fichier).isEqualTo(200);
+        }
+        // le reste de l'application demande toujours d'être connecté
+        assertThat(lire("/app.js").statusCode()).isEqualTo(302);
+        assertThat(lire("/api/chants").statusCode()).isEqualTo(401);
+    }
 }

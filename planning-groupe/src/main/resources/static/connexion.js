@@ -107,3 +107,8 @@ async function demarrer() {
 demarrer().catch(() => {
     $("#erreur-connexion").textContent = "Serveur injoignable. Réessaie dans un instant.";
 });
+
+// Service worker : affiche une page « Pas de connexion » quand le réseau manque.
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => { /* pas grave : l'app marche sans */ });
+}
