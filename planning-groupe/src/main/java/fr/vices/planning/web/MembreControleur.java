@@ -4,6 +4,7 @@ import fr.vices.planning.depot.MembreDepot;
 import fr.vices.planning.modele.Membre;
 import fr.vices.planning.securite.MembreCourant;
 import fr.vices.planning.securite.ServiceComptes;
+import fr.vices.planning.securite.SessionsMembre;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -70,11 +71,14 @@ public class MembreControleur {
     private final MembreDepot membres;
     private final MembreCourant membreCourant;
     private final ServiceComptes comptes;
+    private final SessionsMembre sessions;
 
-    public MembreControleur(MembreDepot membres, MembreCourant membreCourant, ServiceComptes comptes) {
+    public MembreControleur(MembreDepot membres, MembreCourant membreCourant, ServiceComptes comptes,
+                            SessionsMembre sessions) {
         this.membres = membres;
         this.membreCourant = membreCourant;
         this.comptes = comptes;
+        this.sessions = sessions;
     }
 
     @GetMapping
@@ -132,7 +136,10 @@ public class MembreControleur {
         return MembreVue.de(membre, true);
     }
 
-    /** Pour un membre qui a oublié son mot de passe : l'administrateur lui en donne un provisoire. */
+    /**
+     * Pour un membre qui a oublié son mot de passe : l'administrateur lui en donne un provisoire.
+     * Le membre est déconnecté de tous ses appareils.
+     */
     @PostMapping("/{id}/mot-de-passe")
     @Transactional
     public CompteCree reinitialiserMotDePasse(@PathVariable Long id) {
@@ -148,6 +155,7 @@ public class MembreControleur {
         }
         String motDePasse = comptes.motDePasseProvisoire();
         comptes.definirMotDePasse(membre, motDePasse, true);
+        sessions.fermerToutes(membre.getEmail());
         return new CompteCree(MembreVue.de(membre, true), motDePasse);
     }
 

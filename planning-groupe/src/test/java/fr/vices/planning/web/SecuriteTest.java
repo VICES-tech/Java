@@ -16,7 +16,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import fr.vices.planning.modele.Membre;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 
 /** Teste les comptes : connexion, droits des administrateurs, mots de passe, vie privée. */
 class SecuriteTest extends TestAvecComptes {
@@ -43,7 +42,7 @@ class SecuriteTest extends TestAvecComptes {
 
     @Test
     void lePremierCompteEstAdministrateurPuisLInscriptionSeFerme() throws Exception {
-        MockHttpSession fabien = inscrireAdmin("Fabien", "Fabien@Exemple.fr");
+        Connexion fabien = inscrireAdmin("Fabien", "Fabien@Exemple.fr");
 
         mvc.perform(en(fabien, get("/api/session")))
                 .andExpect(jsonPath("$.connecte").value(true))
@@ -80,9 +79,9 @@ class SecuriteTest extends TestAvecComptes {
 
     @Test
     void unEnvoiSansJetonAntiCsrfEstRefuse() throws Exception {
-        MockHttpSession fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
+        Connexion fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
 
-        mvc.perform(post("/api/chants").session(fabien).contentType(JSON).content("{\"titre\":\"Sans jeton\"}"))
+        mvc.perform(post("/api/chants").cookie(fabien.cookie()).contentType(JSON).content("{\"titre\":\"Sans jeton\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Session expirée : recharge la page"));
         mvc.perform(en(fabien, get("/api/chants"))).andExpect(jsonPath("$.length()").value(0));
@@ -103,12 +102,12 @@ class SecuriteTest extends TestAvecComptes {
 
     @Test
     void unAdminCreeUnCompteAvecUnMotDePasseProvisoire() throws Exception {
-        MockHttpSession fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
+        Connexion fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
         CompteCree marie = creerMembre(fabien, "Marie", "marie@exemple.fr");
         assertThat(marie.motDePasseProvisoire()).matches("[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}");
 
         // Marie se connecte : on lui demande de choisir son propre mot de passe
-        MockHttpSession sessionMarie = connecter("marie@exemple.fr", marie.motDePasseProvisoire());
+        Connexion sessionMarie = connecter("marie@exemple.fr", marie.motDePasseProvisoire());
         mvc.perform(en(sessionMarie, get("/api/session")))
                 .andExpect(jsonPath("$.membre.admin").value(false))
                 .andExpect(jsonPath("$.membre.doitChangerMotDePasse").value(true));
@@ -136,7 +135,7 @@ class SecuriteTest extends TestAvecComptes {
 
     @Test
     void unAdminRedonneUnMotDePasseAUnMembreQuiLAOublie() throws Exception {
-        MockHttpSession fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
+        Connexion fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
         CompteCree marie = creerMembre(fabien, "Marie", "marie@exemple.fr");
 
         String reponse = mvc.perform(en(fabien, post("/api/membres/" + marie.id() + "/mot-de-passe")))
@@ -148,17 +147,17 @@ class SecuriteTest extends TestAvecComptes {
         mvc.perform(post("/api/connexion").with(csrf())
                         .param("email", "marie@exemple.fr").param("motDePasse", marie.motDePasseProvisoire()))
                 .andExpect(status().isUnauthorized());
-        MockHttpSession sessionMarie = connecter("marie@exemple.fr", nouveau);
+        Connexion sessionMarie = connecter("marie@exemple.fr", nouveau);
         mvc.perform(en(sessionMarie, get("/api/session")))
                 .andExpect(jsonPath("$.membre.doitChangerMotDePasse").value(true));
     }
 
     @Test
     void unMembreSimpleNePeutPasAdministrer() throws Exception {
-        MockHttpSession fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
+        Connexion fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
         long idFabien = membres.findByEmail("fabien@exemple.fr").orElseThrow().getId();
         CompteCree marie = creerMembre(fabien, "Marie", "marie@exemple.fr");
-        MockHttpSession sessionMarie = connecter("marie@exemple.fr", marie.motDePasseProvisoire());
+        Connexion sessionMarie = connecter("marie@exemple.fr", marie.motDePasseProvisoire());
 
         mvc.perform(en(sessionMarie, post("/api/membres")).contentType(JSON)
                         .content("{\"nom\":\"Lucas\",\"email\":\"lucas@exemple.fr\"}"))
@@ -185,10 +184,10 @@ class SecuriteTest extends TestAvecComptes {
 
     @Test
     void lesEmailsEtLesMotsDePasseRestentPrives() throws Exception {
-        MockHttpSession fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
+        Connexion fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
         long idFabien = membres.findByEmail("fabien@exemple.fr").orElseThrow().getId();
         CompteCree marie = creerMembre(fabien, "Marie", "marie@exemple.fr");
-        MockHttpSession sessionMarie = connecter("marie@exemple.fr", marie.motDePasseProvisoire());
+        Connexion sessionMarie = connecter("marie@exemple.fr", marie.motDePasseProvisoire());
 
         // en base, le mot de passe est chiffré : on ne retrouve le texte tapé nulle part
         Membre enBase = membres.findById(idFabien).orElseThrow();
@@ -216,7 +215,7 @@ class SecuriteTest extends TestAvecComptes {
 
     @Test
     void ilResteToujoursUnAdministrateur() throws Exception {
-        MockHttpSession fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
+        Connexion fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
         long idFabien = membres.findByEmail("fabien@exemple.fr").orElseThrow().getId();
         CompteCree marie = creerMembre(fabien, "Marie", "marie@exemple.fr");
 
@@ -248,9 +247,9 @@ class SecuriteTest extends TestAvecComptes {
 
     @Test
     void supprimerSonCompteDemandeSonMotDePasseEtNettoieLesEvenements() throws Exception {
-        MockHttpSession fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
+        Connexion fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
         CompteCree marie = creerMembre(fabien, "Marie", "marie@exemple.fr");
-        MockHttpSession sessionMarie = connecter("marie@exemple.fr", marie.motDePasseProvisoire());
+        Connexion sessionMarie = connecter("marie@exemple.fr", marie.motDePasseProvisoire());
         long repet = creer(fabien, "/api/evenements", """
                 {"titre":"Répétition","debut":"2026-10-20T19:00:00","fin":"2026-10-20T21:00:00"}""");
         mvc.perform(en(sessionMarie, post("/api/evenements/" + repet + "/participation")))
@@ -271,7 +270,7 @@ class SecuriteTest extends TestAvecComptes {
 
     @Test
     void laDeconnexionFermeLaSession() throws Exception {
-        MockHttpSession fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
+        Connexion fabien = inscrireAdmin("Fabien", "fabien@exemple.fr");
         mvc.perform(en(fabien, get("/api/chants"))).andExpect(status().isOk());
 
         mvc.perform(en(fabien, post("/api/deconnexion"))).andExpect(status().isNoContent());

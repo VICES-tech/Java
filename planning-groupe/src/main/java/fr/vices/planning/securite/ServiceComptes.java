@@ -35,14 +35,16 @@ public class ServiceComptes implements UserDetailsService {
     private final EvenementDepot evenements;
     private final InvitationDepot invitations;
     private final PasswordEncoder encodeur;
+    private final SessionsMembre sessions;
     private final SecureRandom hasard = new SecureRandom();
 
     public ServiceComptes(MembreDepot membres, EvenementDepot evenements, InvitationDepot invitations,
-                          PasswordEncoder encodeur) {
+                          PasswordEncoder encodeur, SessionsMembre sessions) {
         this.membres = membres;
         this.evenements = evenements;
         this.invitations = invitations;
         this.encodeur = encodeur;
+        this.sessions = sessions;
     }
 
     /** Appelé par Spring Security à chaque tentative de connexion. */
@@ -157,7 +159,10 @@ public class ServiceComptes implements UserDetailsService {
         membre.setAdmin(admin);
     }
 
-    /** Supprime un compte : le membre est aussi retiré des événements où il était inscrit. */
+    /**
+     * Supprime un compte : le membre est aussi retiré des événements où il était inscrit,
+     * et déconnecté de tous ses appareils.
+     */
     @Transactional
     public void supprimer(Membre membre) {
         if (membre.isAdmin() && membres.count() > 1) {
@@ -167,6 +172,7 @@ public class ServiceComptes implements UserDetailsService {
             evenement.getParticipants().remove(membre);
         }
         membres.delete(membre);
+        sessions.fermerToutes(membre.getEmail());
     }
 
     private void verifierQuIlResteUnAdmin(Membre adminQuiPart) {

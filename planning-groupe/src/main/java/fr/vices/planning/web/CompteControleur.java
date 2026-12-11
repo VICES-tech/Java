@@ -3,6 +3,7 @@ package fr.vices.planning.web;
 import fr.vices.planning.modele.Membre;
 import fr.vices.planning.securite.MembreCourant;
 import fr.vices.planning.securite.ServiceComptes;
+import fr.vices.planning.securite.SessionsMembre;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -35,19 +36,23 @@ public class CompteControleur {
 
     private final MembreCourant membreCourant;
     private final ServiceComptes comptes;
+    private final SessionsMembre sessions;
 
-    public CompteControleur(MembreCourant membreCourant, ServiceComptes comptes) {
+    public CompteControleur(MembreCourant membreCourant, ServiceComptes comptes, SessionsMembre sessions) {
         this.membreCourant = membreCourant;
         this.comptes = comptes;
+        this.sessions = sessions;
     }
 
     @PostMapping("/mot-de-passe")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
-    public void changerMotDePasse(@Valid @RequestBody ChangementMotDePasse requete) {
+    public void changerMotDePasse(@Valid @RequestBody ChangementMotDePasse requete, HttpSession session) {
         Membre moi = membreCourant.exiger();
         verifierMotDePasse(moi, requete.ancien());
         comptes.definirMotDePasse(moi, requete.nouveau(), false);
+        // on reste connecté ici, mais les autres appareils doivent se reconnecter
+        sessions.fermerSauf(moi.getEmail(), session.getId());
     }
 
     /** Supprime son propre compte, après avoir redonné son mot de passe, puis déconnecte. */

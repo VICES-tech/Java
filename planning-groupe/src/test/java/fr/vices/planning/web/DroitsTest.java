@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 
 /**
@@ -25,8 +24,8 @@ class DroitsTest extends TestAvecComptes {
     private static final String EVENEMENT = """
             {"titre":"%s","debut":"2026-12-20T19:00:00","fin":"2026-12-20T21:00:00"}""";
 
-    private MockHttpSession admin;
-    private MockHttpSession membre;
+    private Connexion admin;
+    private Connexion membre;
 
     @BeforeEach
     void connecter() throws Exception {
@@ -35,7 +34,7 @@ class DroitsTest extends TestAvecComptes {
         membre = connecter("marie@exemple.fr", marie.motDePasseProvisoire());
     }
 
-    private long ajouterFichier(MockHttpSession session, long chant) throws Exception {
+    private long ajouterFichier(Connexion session, long chant) throws Exception {
         String reponse = mvc.perform(en(session, multipart("/api/chants/" + chant + "/pieces-jointes")
                         .file(new MockMultipartFile("fichier", "alto.mp3", "audio/mpeg", new byte[] {1, 2, 3}))))
                 .andExpect(status().isCreated())

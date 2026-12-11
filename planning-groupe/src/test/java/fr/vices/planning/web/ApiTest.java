@@ -15,13 +15,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 
 /** Teste le planning, les chants et les fichiers de bout en bout, connecté comme administrateur. */
 class ApiTest extends TestAvecComptes {
 
-    private MockHttpSession alice;
+    private Connexion alice;
 
     @BeforeEach
     void connecterAlice() throws Exception {
@@ -47,7 +46,7 @@ class ApiTest extends TestAvecComptes {
                  "lieu":"Salle","participantIds":[%d],"chantIds":[%d]}""".formatted(idAlice, chant));
 
         // Bob se connecte et clique sur « Je participe », puis se ravise et revient
-        MockHttpSession sessionBob = connecter("bob@exemple.fr", bob.motDePasseProvisoire());
+        Connexion sessionBob = connecter("bob@exemple.fr", bob.motDePasseProvisoire());
         mvc.perform(en(sessionBob, post("/api/evenements/" + repet + "/participation")))
                 .andExpect(jsonPath("$.participants", hasSize(2)));
         mvc.perform(en(sessionBob, delete("/api/evenements/" + repet + "/participation")))

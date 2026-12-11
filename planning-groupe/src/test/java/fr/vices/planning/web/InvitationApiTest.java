@@ -13,14 +13,13 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 
 /** Teste l'invitation par code : création par un administrateur, puis inscription avec le code. */
 class InvitationApiTest extends TestAvecComptes {
 
-    private MockHttpSession fabien;
+    private Connexion fabien;
 
     @BeforeEach
     void connecterFabien() throws Exception {
@@ -55,7 +54,7 @@ class InvitationApiTest extends TestAvecComptes {
                 .andExpect(jsonPath("$.admin").value(false))
                 .andExpect(jsonPath("$.doitChangerMotDePasse").value(false));
 
-        MockHttpSession marie = connecter("marie@exemple.fr", "secret-de-Marie");
+        Connexion marie = connecter("marie@exemple.fr", "secret-de-Marie");
         mvc.perform(en(marie, get("/api/session"))).andExpect(jsonPath("$.membre.nom").value("Marie"));
 
         // le code a servi : il disparaît de la liste et ne marche plus
@@ -107,7 +106,7 @@ class InvitationApiTest extends TestAvecComptes {
     @Test
     void seulsLesAdministrateursGerentLesInvitations() throws Exception {
         CompteCree marie = creerMembre(fabien, "Marie", "marie@exemple.fr");
-        MockHttpSession sessionMarie = connecter("marie@exemple.fr", marie.motDePasseProvisoire());
+        Connexion sessionMarie = connecter("marie@exemple.fr", marie.motDePasseProvisoire());
         long id = creerInvitation().get("id").asLong();
 
         mvc.perform(en(sessionMarie, get("/api/invitations"))).andExpect(status().isForbidden());

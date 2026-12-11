@@ -1,5 +1,6 @@
 package fr.vices.planning.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -9,12 +10,13 @@ import fr.vices.planning.depot.EvenementDepot;
 import fr.vices.planning.depot.InvitationDepot;
 import fr.vices.planning.depot.MembreDepot;
 import fr.vices.planning.depot.PieceJointeDepot;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
@@ -54,8 +56,12 @@ abstract class TestAvecComptes {
     @Autowired
     protected InvitationDepot invitations;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @BeforeEach
     void viderLaBase() {
+        jdbc.update("delete from spring_session");
         invitations.deleteAll();
         evenements.deleteAll();
         piecesJointes.deleteAll();
@@ -63,13 +69,20 @@ abstract class TestAvecComptes {
         membres.deleteAll();
     }
 
-    /** Ajoute à une requête la session du membre connecté et le jeton anti-CSRF. */
-    protected <B extends AbstractMockHttpServletRequestBuilder<B>> B en(MockHttpSession session, B requete) {
-        return requete.session(session).with(csrf());
+    /**
+     * Un navigateur connecté : le cookie de session que le serveur lui a donné à la connexion.
+     * Comme dans un vrai navigateur, c'est ce cookie qui fait reconnaître le membre.
+     */
+    protected record Connexion(Cookie cookie) {
+    }
+
+    /** Ajoute à une requête le cookie de session du membre connecté et le jeton anti-CSRF. */
+    protected <B extends AbstractMockHttpServletRequestBuilder<B>> B en(Connexion connexion, B requete) {
+        return requete.cookie(connexion.cookie()).with(csrf());
     }
 
     /** Crée le tout premier compte (l'administrateur) et le connecte. */
-    protected MockHttpSession inscrireAdmin(String nom, String email) throws Exception {
+    protected Connexion inscrireAdmin(String nom, String email) throws Exception {
         mvc.perform(post("/api/inscription").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nom\":\"%s\",\"email\":\"%s\",\"motDePasse\":\"%s\"}"
                                 .formatted(nom, email, MOT_DE_PASSE)))
@@ -77,19 +90,20 @@ abstract class TestAvecComptes {
         return connecter(email, MOT_DE_PASSE);
     }
 
-    protected MockHttpSession connecter(String email, String motDePasse) throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mvc.perform(post("/api/connexion").with(csrf()).session(session)
+    protected Connexion connecter(String email, String motDePasse) throws Exception {
+        Cookie cookie = mvc.perform(post("/api/connexion").with(csrf())
                         .param("email", email).param("motDePasse", motDePasse))
-                .andExpect(status().isNoContent());
-        return session;
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie("SESSION");
+        assertThat(cookie).as("cookie de session après la connexion").isNotNull();
+        return new Connexion(cookie);
     }
 
     /** Un compte créé par un administrateur : son identifiant et son mot de passe provisoire. */
     protected record CompteCree(long id, String motDePasseProvisoire) {
     }
 
-    protected CompteCree creerMembre(MockHttpSession admin, String nom, String email) throws Exception {
+    protected CompteCree creerMembre(Connexion admin, String nom, String email) throws Exception {
         String reponse = mvc.perform(en(admin, post("/api/membres")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nom\":\"%s\",\"email\":\"%s\"}".formatted(nom, email)))
                 .andExpect(status().isCreated())
@@ -100,7 +114,7 @@ abstract class TestAvecComptes {
     }
 
     /** Envoie une création (POST) et renvoie l'identifiant de ce qui a été créé. */
-    protected long creer(MockHttpSession session, String url, String corps) throws Exception {
+    protected long creer(Connexion session, String url, String corps) throws Exception {
         String reponse = mvc.perform(en(session, post(url)).contentType(MediaType.APPLICATION_JSON).content(corps))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
