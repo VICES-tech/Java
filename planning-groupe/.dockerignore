@@ -1,0 +1,5 @@
+# Ce qui n'a pas besoin d'être envoyé à Docker pour construire l'image
+target/
+data/
+deploiement/
+*.log

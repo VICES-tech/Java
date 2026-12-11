@@ -1,0 +1,3 @@
+# secrets et sauvegardes : jamais sur GitHub
+.env
+sauvegardes/

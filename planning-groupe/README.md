@@ -5,6 +5,7 @@ chaque membre l'ouvre depuis **son téléphone ou son ordinateur**, dans le navi
 
 ## ✨ Fonctionnalités
 
+- **Application installable** : chaque membre l'ajoute à l'écran d'accueil de son téléphone (Android et iPhone).
 - **Comptes** : chaque membre se connecte avec son e-mail et son mot de passe ; rien n'est visible sans connexion.
   Les administrateurs créent les comptes ou envoient une **invitation** (un code valable 7 jours, à usage unique),
   redonnent un mot de passe oublié et retirent un membre.
@@ -78,6 +79,11 @@ correspondent aux classes Java.
 
 ### Production
 
+Pour mettre PlanIt en ligne sur un serveur (Docker, PostgreSQL, HTTPS automatique avec Caddy,
+sauvegardes) : suivre **[deploiement/GUIDE.md](deploiement/GUIDE.md)**.
+
+Pour lancer la version de production à la main, sans Docker :
+
 ```bash
 mvn package
 SPRING_PROFILES_ACTIVE=prod \
@@ -102,6 +108,8 @@ src/main/java/fr/vices/planning/
 └── web/                             API REST appelée par l'interface
 src/main/resources/static/           interface web (index.html, connexion.html, style.css, app.js…)
 src/main/resources/db/migration/     scripts Flyway qui créent et font évoluer la base
+Dockerfile                           fabrication de l'image Docker de PlanIt
+deploiement/                         mise en ligne : compose.yaml, Caddyfile, sauvegarde, GUIDE.md
 ```
 
 ### API REST
@@ -140,9 +148,12 @@ Toutes les adresses demandent d'être connecté, sauf `/api/session`, `/api/conn
 - Il reste toujours au moins un administrateur dans le groupe.
 - Modifier ou supprimer un événement, un chant ou un fichier est réservé aux administrateurs (vérifié par le serveur).
 
-Avant la mise en ligne, il restera à activer : HTTPS, la limitation des tentatives de connexion
-et des sessions qui survivent au redémarrage du serveur. Le code d'installation est obligatoire
-en production (`PLANIT_CODE_INSTALLATION`).
+- Après 5 mauvais mots de passe pour un même compte (ou 20 depuis une même adresse IP, ou 10 mauvais
+  codes d'invitation), l'accès est bloqué 15 minutes.
+- Les sessions sont gardées dans la base : on reste connecté 30 jours, même après un redémarrage.
+  Changer son mot de passe déconnecte ses autres appareils.
+- En ligne : HTTPS obligatoire (Caddy), cookies envoyés seulement en HTTPS, code d'installation
+  obligatoire (`PLANIT_CODE_INSTALLATION`).
 
 ## 🧑‍💻 À toi de jouer (idées d'exercices)
 

@@ -1,0 +1,67 @@
+# =====================================================================
+# PlanIt sur le serveur : trois conteneurs qui travaillent ensemble.
+#   base : la base de données PostgreSQL
+#   app  : l'application Java (construite à partir du Dockerfile)
+#   web  : Caddy, qui reçoit les visiteurs en HTTPS (certificat gratuit
+#          et automatique) et les transmet à l'application
+#
+# Démarrer ou mettre à jour :   docker compose up -d --build
+# Voir les journaux :           docker compose logs -f app
+# Les mots de passe sont dans le fichier .env (voir .env.exemple).
+# =====================================================================
+
+name: planit
+
+services:
+  base:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: planit
+      POSTGRES_USER: planit
+      POSTGRES_PASSWORD: ${PLANIT_DB_PASSWORD:?à définir dans le fichier .env}
+    volumes:
+      - base:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U planit -d planit"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: ..
+    image: planit:latest
+    restart: unless-stopped
+    depends_on:
+      base:
+        condition: service_healthy
+    environment:
+      PLANIT_DB_URL: jdbc:postgresql://base:5432/planit
+      PLANIT_DB_USER: planit
+      PLANIT_DB_PASSWORD: ${PLANIT_DB_PASSWORD:?à définir dans le fichier .env}
+      PLANIT_CODE_INSTALLATION: ${PLANIT_CODE_INSTALLATION:?à définir dans le fichier .env}
+    volumes:
+      - fichiers:/app/data/fichiers
+    # pas de port ouvert vers l'extérieur : on ne passe que par Caddy
+
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PLANIT_DOMAINE: ${PLANIT_DOMAINE:?à définir dans le fichier .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_donnees:/data
+      - caddy_config:/config
+
+volumes:
+  base:
+  fichiers:
+  caddy_donnees:
+  caddy_config:
